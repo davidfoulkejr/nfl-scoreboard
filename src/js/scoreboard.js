@@ -166,6 +166,18 @@ class ScoreboardView {
     // Render games
     if (weekData.events && weekData.events.length > 0) {
       this.applyFilters();
+      Promise.all(
+        weekData.events.map(event => this.app.apiService.loadGameOdds(event))
+      ).then(results => {
+        if (
+          results.some(Boolean) &&
+          this.currentWeek === weekNumber &&
+          this.weekData.get(weekNumber) === weekData &&
+          this.app.currentRoute?.view === 'scoreboard'
+        ) {
+          this.applyFilters();
+        }
+      });
     } else {
       this.showNoGamesMessage(`No games scheduled for Week ${weekNumber}`);
     }
@@ -410,7 +422,7 @@ class ScoreboardView {
         `;
   }
 
-  // Create game details section (odds for scheduled, live info for in-progress, broadcast for others)
+  // Create game details section with odds, live information, and broadcasts
   createGameDetailsHTML(competition, status) {
     let detailsHTML = '';
 
@@ -427,12 +439,7 @@ class ScoreboardView {
             `;
     }
 
-    // Show betting odds for scheduled games
-    if (
-      status.type.state === 'pre' &&
-      competition.odds &&
-      competition.odds.length > 0
-    ) {
+    if (competition.odds?.length > 0) {
       const odds = competition.odds[0];
       const favoriteSide = odds.homeTeamOdds?.favorite
         ? 'home'
@@ -442,15 +449,16 @@ class ScoreboardView {
       const favorite = competition.competitors?.find(
         competitor => competitor.homeAway === favoriteSide
       )?.team.abbreviation;
+      const lineLabel = status.type.state === 'pre' ? '' : ' (pregame)';
       detailsHTML += `
                 <div class="betting-odds">
                     <div class="odds-item">
-                        <div class="odds-label">Spread</div>
-                        <div class="odds-value">${odds.details || 'N/A'}</div>
+                        <div class="odds-label">Spread${lineLabel}</div>
+                        <div class="odds-value">${odds.details ?? 'N/A'}</div>
                     </div>
                     <div class="odds-item">
-                        <div class="odds-label">O/U</div>
-                        <div class="odds-value">${odds.overUnder || 'N/A'}</div>
+                        <div class="odds-label">O/U${lineLabel}</div>
+                        <div class="odds-value">${odds.overUnder ?? 'N/A'}</div>
                     </div>
                     <div class="odds-item">
                         <div class="odds-label">Favorite</div>
