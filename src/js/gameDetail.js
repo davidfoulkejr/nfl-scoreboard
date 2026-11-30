@@ -52,6 +52,16 @@ class GameDetailView {
     this.elements.container.classList.add('visible');
     this.elements.container.style.display = 'block';
     this.renderGameDetail();
+    const game = this.currentGame;
+    this.app.apiService.loadGameOdds(game).then(updated => {
+      if (
+        updated &&
+        this.currentGame === game &&
+        this.app.currentRoute?.view === 'game-detail'
+      ) {
+        this.renderGameInfo();
+      }
+    });
   }
 
   // Render complete game detail view
@@ -297,24 +307,20 @@ class GameDetailView {
             </div>
         `;
 
-    // Betting Odds (if available and game is scheduled)
-    if (
-      competition.odds &&
-      competition.odds.length > 0 &&
-      status.type.state === 'pre'
-    ) {
+    if (competition.odds?.length > 0) {
       const odds = competition.odds[0];
+      const lineLabel = status.type.state === 'pre' ? '' : ' (pregame)';
       infoHTML += `
                 <div class="info-section">
-                    <h4>Betting Odds</h4>
+                    <h4>Betting Odds${lineLabel}</h4>
                     <div class="info-content">
-                        <div>Spread: ${odds.details || 'N/A'}</div>
-                        <div>Over/Under: ${odds.overUnder || 'N/A'}</div>
+                        <div>Spread: ${odds.details ?? 'N/A'}</div>
+                        <div>Over/Under: ${odds.overUnder ?? 'N/A'}</div>
                         <div>Favorite: ${
-                          odds.homeTeamOdds.favorite
-                            ? odds.homeTeamOdds.team.abbreviation
-                            : odds.awayTeamOdds.favorite
-                              ? odds.awayTeamOdds.team.abbreviation
+                          odds.homeTeamOdds?.favorite
+                            ? odds.homeTeamOdds.team?.abbreviation || 'N/A'
+                            : odds.awayTeamOdds?.favorite
+                              ? odds.awayTeamOdds.team?.abbreviation || 'N/A'
                               : 'Even'
                         }</div>
                     </div>

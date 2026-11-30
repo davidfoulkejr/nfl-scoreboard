@@ -7,6 +7,7 @@ class APIService {
       'https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard';
     this.seasonYear = getNFLSeasonYear();
     this.cache = new Map();
+    this.oddsCache = new Map();
     this.standingsCache = null;
     this.standingsLoadedAt = 0;
     this.standingsRequest = null;
@@ -149,6 +150,60 @@ class APIService {
     }
   }
 
+  // The scoreboard omits post-kickoff odds; summaries retain pregame lines.
+  async loadGameOdds(event) {
+    const competition = event.competitions?.[0];
+    if (
+      !competition ||
+      competition.odds?.length ||
+      !['in', 'post'].includes(competition.status?.type?.state)
+    ) {
+      return false;
+    }
+
+    try {
+      if (!this.oddsCache.has(event.id)) {
+        const request = (async () => {
+          const response = await fetch(
+            `https://site.api.espn.com/apis/site/v2/sports/football/nfl/summary?event=${encodeURIComponent(event.id)}`
+          );
+          if (!response.ok) {
+            throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+          }
+          const data = await response.json();
+          if (data.offline) {
+            throw new Error(data.error || 'Odds unavailable offline');
+          }
+          return data.pickcenter || [];
+        })();
+        this.oddsCache.set(event.id, request);
+      }
+
+      const odds = await this.oddsCache.get(event.id);
+      if (!odds.length) return false;
+
+      competition.odds = odds.map(line => {
+        const normalized = { ...line };
+        for (const side of ['home', 'away']) {
+          const key = `${side}TeamOdds`;
+          if (line[key]) {
+            normalized[key] = {
+              ...line[key],
+              team: competition.competitors?.find(c => c.homeAway === side)
+                ?.team,
+            };
+          }
+        }
+        return normalized;
+      });
+      return true;
+    } catch (error) {
+      this.oddsCache.delete(event.id);
+      console.warn(`Failed to fetch odds for game ${event.id}:`, error.message);
+      return false;
+    }
+  }
+
   // Check if we're currently offline
   isOffline() {
     return !navigator.onLine;
@@ -174,6 +229,7 @@ class APIService {
   // Clear cache (for manual refresh)
   clearCache() {
     this.cache.clear();
+    this.oddsCache.clear();
   }
 
   // Refresh specific week data

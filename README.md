@@ -11,7 +11,7 @@ A modern web application that displays NFL scoreboards by week using ESPN's API 
   - Team cities, names, and official logos
   - Game date, time, and venue
   - Final scores for completed games
-  - Betting odds for upcoming games
+  - Betting odds for upcoming games, plus retained pregame spreads and totals for live and completed games when available
   - Live game status indicators
   - Broadcast network information
 - **Game Details**: Click any game card to view detailed information
